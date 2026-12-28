@@ -1,0 +1,40 @@
+name: Add source photos and lockfile
+
+on:
+  push:
+    paths:
+      - .github/workflows/add-backup-source-assets.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  add-files:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Copy photos into public/assets
+        run: |
+          mkdir -p public/assets
+          cp assets/dog-golden-T6k5gUPO.jpg public/assets/dog-golden.jpg
+          cp assets/dog-jump-CiD9MCkZ.jpg public/assets/dog-jump.jpg
+          cp assets/dog-pug-CxmEMI84.jpg public/assets/dog-pug.jpg
+          cp assets/cat-tabby-DBOtz3Cy.jpg public/assets/cat-tabby.jpg
+          cp assets/cat-green-CZkg6_JT.jpg public/assets/cat-green.jpg
+          cp assets/cat-white-WZ7z09Bn.jpg public/assets/cat-white.jpg
+      - name: Generate package-lock.json
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Commit files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/assets package-lock.json
+          git diff --cached --quiet || git commit -m "Add readable React + Vite source for the Pet Wellness Guide site" -m "🤖 Generated with Freebuff
+          Co-Authored-By: Freebuff <noreply@freebuff.com>"
+          git push
