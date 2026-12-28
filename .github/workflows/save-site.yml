@@ -1,0 +1,68 @@
+name: Save published site files
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - README.md
+
+permissions:
+  contents: write
+
+jobs:
+  save:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Download published files
+        run: |
+          set -euo pipefail
+          base="https://petwellness.freebuff.app"
+          mkdir -p assets
+          for p in \
+            index.html \
+            logo.svg \
+            manifest.webmanifest \
+            assets/Auth-YCxcew-0.js \
+            assets/Billing-B722gkX7.js \
+            assets/Dashboard-BA1lgb-K.js \
+            assets/Landing-BjUUptho.js \
+            assets/NotFound-B_xnMHx9.js \
+            assets/PetPhoto-CU4P5DUv.js \
+            assets/arrow-right-sGGHDRG1.js \
+            assets/cat-green-CZkg6_JT.jpg \
+            assets/cat-tabby-DBOtz3Cy.jpg \
+            assets/cat-white-WZ7z09Bn.jpg \
+            assets/charts-CYT9a73X.js \
+            assets/dog-golden-T6k5gUPO.jpg \
+            assets/dog-jump-CiD9MCkZ.jpg \
+            assets/dog-pug-CxmEMI84.jpg \
+            assets/framer-motion-DUkHD3XY.js \
+            assets/index-9CzgNsGu.js \
+            assets/index-DTcMqszZ.css \
+            assets/input-B-dmDtwJ.js \
+            assets/logo-SFS1P0V9.js \
+            assets/radix-ui-CHZDv4PY.js \
+            assets/react-vendor-CrLTI4H4.js \
+            assets/sparkles-DLw5A6hw.js \
+            assets/x-CNWzkGrp.js \
+          ; do
+            curl -fsS "$base/$p" -o "$p"
+            echo "downloaded $p"
+          done
+          ls -la assets | tail -5
+
+      - name: Commit the files
+        run: |
+          git config user.name "site backup"
+          git config user.email "site-backup@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "nothing to commit"
+          else
+            git commit -m "Save published Pet Wellness Guide site files"
+            git push
+          fi
