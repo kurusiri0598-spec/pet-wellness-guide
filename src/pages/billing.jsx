@@ -1,196 +1,319 @@
-import { useAction, useQuery } from "convex/react";
-import { Check, CreditCard, Crown, LoaderCircle, Sparkles } from "lucide-react";
-import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useConvex, useQuery } from "convex/react";
+import { motion } from "framer-motion";
+import {
+  BadgeCheck,
+  Cat,
+  Check,
+  CreditCard,
+  Dog,
+  House,
+  LoaderCircle,
+  LogOut,
+  Sparkles,
+  UtensilsCrossed,
+  X,
+} from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import logo from "../assets/logo.js";
 import { Button } from "../components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "../components/ui/dropdown-menu";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 
 const FREE_FEATURES = [
-  "1 pet profile",
-  "Core vaccine tracking with due-date reminders",
-  "Daily diet log and meal counter",
-  "Health records timeline",
-  "10 AI assistant questions per day",
+  { label: "1 pet profile", ok: true },
+  { label: "10 AI assistant questions per day", ok: true },
+  { label: "Vaccination tracker with core-vaccine coverage", ok: true },
+  { label: "Daily diet log & meal tracking", ok: true },
+  { label: "Health records timeline", ok: true },
+  { label: "Multiple pets", ok: false },
+  { label: "Unlimited AI questions", ok: false },
+  { label: "Priority support", ok: false },
 ];
 
 const PRO_FEATURES = [
-  "Everything in Free",
-  "Unlimited pets — cats and dogs",
-  "Unlimited AI assistant questions",
-  "Growth chart with weight trends",
-  "Priority email support",
+  { label: "Unlimited pets — dogs & cats, all ages", ok: true },
+  { label: "Unlimited AI assistant questions", ok: true },
+  { label: "Everything in Free: vaccines, diet, health records", ok: true },
+  { label: "Daily vaccine reminder runs (Trigger.dev)", ok: true },
+  { label: "Ad-free assistant experience", ok: true },
+  { label: "Priority support", ok: true },
 ];
 
-/** Plans page: Free vs Pro cards and Stripe Checkout / billing portal buttons. */
-export default function Billing() {
-  const { user } = useAuth();
+function AccountMenu() {
+  const { isAuthenticated, signOut } = useAuth();
   const navigate = useNavigate();
-  const subscriptionStatus = useQuery(api.subscriptions.getSubscriptionStatus, user ? { userId: user._id } : "skip");
-  const createCheckoutSession = useAction(api.stripe.createCheckoutSession);
-  const createPortalSession = useAction(api.stripe.createPortalSession);
-  const [working, setWorking] = useState(null);
 
-  const isPro = subscriptionStatus?.isPro === true;
-
-  const startCheckout = async (plan) => {
-    if (!user) {
-      navigate("/auth?returnTo=%2Fbilling");
-      return;
-    }
-    setWorking(plan);
+  const handleSignOut = async () => {
     try {
-      const result = await createCheckoutSession({
-        plan,
-        successUrl: `${window.location.origin}/billing?success=1`,
-        cancelUrl: `${window.location.origin}/billing`,
-      });
-      if (result?.url) window.location.href = result.url;
-      else toast.error("Could not start checkout — please try again");
+      await signOut();
+      navigate("/");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not start checkout — please try again");
-    } finally {
-      setWorking(null);
-    }
-  };
-
-  const openPortal = async () => {
-    if (!user) return;
-    setWorking("portal");
-    try {
-      const result = await createPortalSession({
-        returnUrl: `${window.location.origin}/billing`,
-      });
-      if (result?.url) window.location.href = result.url;
-      else toast.error("Could not open the billing portal — please try again");
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not open the billing portal — please try again");
-    } finally {
-      setWorking(null);
+      console.error("Sign out error:", err);
     }
   };
 
   return (
-    <div className="relative min-h-screen overflow-hidden px-5 py-10">
-      <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="absolute -top-24 -left-20 size-80 rounded-full bg-[var(--clay-sun)] opacity-30 blur-3xl" />
-        <div className="absolute -right-24 bottom-0 size-96 rounded-full bg-[var(--clay-pink)] opacity-35 blur-3xl" />
-      </div>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="icon" className="h-10 w-10">
+          <img src={logo} alt="Logo" width={32} height={32} className="rounded-lg" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-48">
+        <DropdownMenuItem onClick={() => navigate("/")} className="cursor-pointer">
+          <House className="mr-2 h-4 w-4" />
+          Landing Page
+        </DropdownMenuItem>
+        {isAuthenticated && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={() => navigate("/billing")} className="cursor-pointer">
+              <CreditCard className="mr-2 h-4 w-4" />
+              Plan &amp; billing
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onClick={handleSignOut}
+              className="cursor-pointer text-destructive focus:text-destructive"
+            >
+              <LogOut className="mr-2 h-4 w-4" />
+              Sign Out
+            </DropdownMenuItem>
+          </>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
 
-      <div className="relative z-10 mx-auto w-full max-w-4xl">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Link to="/dashboard" className="clay-sm flex items-center gap-2.5 px-3.5 py-2">
-            <img src={logo} alt="Pet Wellness Guide" className="size-8 rounded-xl" />
-            <span className="font-extrabold tracking-tight">Pet Wellness Guide</span>
-          </Link>
-          <Button variant="ghost" onClick={() => navigate("/dashboard")} className="font-bold">
-            Back to dashboard
+export default function Billing() {
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const convex = useConvex();
+
+  const subscription = useQuery(api.billingData.getSubscription, {});
+  const [startingCheckout, setStartingCheckout] = useState(false);
+  const [verifying, setVerifying] = useState(false);
+  const verifiedOnce = useRef(false);
+
+  const isPro = subscription?.plan === "pro" && subscription.status === "active";
+
+  // Handle the return trip from Stripe Checkout.
+  useEffect(() => {
+    const status = searchParams.get("status");
+    const sessionId = searchParams.get("session_id");
+    if (status === "success" && sessionId && !verifiedOnce.current) {
+      verifiedOnce.current = true;
+      setVerifying(true);
+      convex
+        .action(api.billing.verifyCheckout, { sessionId })
+        .then((result) => {
+          if (result.activated) {
+            toast.success("Welcome to Pro! 🎉 Your account has been upgraded.");
+          } else {
+            toast.info(
+              "Payment received — activation may take a moment. Refresh if your plan still shows Free.",
+            );
+          }
+        })
+        .catch((err) => {
+          toast.error(err instanceof Error ? err.message : "Could not verify the payment");
+        })
+        .finally(() => {
+          setVerifying(false);
+          searchParams.delete("status");
+          searchParams.delete("session_id");
+          setSearchParams(searchParams, { replace: true });
+        });
+    } else if (status === "canceled") {
+      toast.info("Checkout canceled — no charge was made.");
+      searchParams.delete("status");
+      setSearchParams(searchParams, { replace: true });
+    }
+  }, [searchParams, setSearchParams, convex]);
+
+  const handleUpgrade = async () => {
+    setStartingCheckout(true);
+    try {
+      const url = await convex.action(api.billing.createCheckoutSession, { origin: window.location.origin });
+      window.location.href = url;
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not start checkout", { duration: 7000 });
+      setStartingCheckout(false);
+    }
+  };
+
+  const handleManage = async () => {
+    setStartingCheckout(true);
+    try {
+      const url = await convex.action(api.billing.createPortalSession, { origin: window.location.origin });
+      window.location.href = url;
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not open billing settings", { duration: 7000 });
+      setStartingCheckout(false);
+    }
+  };
+
+  const periodEnd = subscription?.currentPeriodEnd
+    ? new Date(subscription.currentPeriodEnd).toLocaleDateString("en-US", {
+        month: "long",
+        day: "numeric",
+        year: "numeric",
+      })
+    : null;
+
+  return (
+    <div className="min-h-screen">
+      <header className="flex items-center justify-between gap-3 px-4 py-4 sm:px-8">
+        <AccountMenu />
+        <div className="flex items-center gap-2">
+          <Button variant="ghost" onClick={() => navigate("/dashboard")} className="text-sm font-bold">
+            ← Back to dashboard
           </Button>
         </div>
+      </header>
 
-        <div className="mt-10 text-center">
-          <div className="clay-pill clay-butter mx-auto inline-flex items-center gap-2 px-4 py-2 text-[11px] font-black tracking-widest text-[var(--clay-deep)] uppercase">
-            <Sparkles className="size-3.5" /> Plans
-          </div>
-          <h1 className="mt-4 text-3xl font-black tracking-tight sm:text-5xl">Pick the plan that fits your family</h1>
-          <p className="mx-auto mt-3 max-w-xl text-sm text-muted-foreground sm:text-base">
-            Start free with one pet. Upgrade to Pro when you add more cats and dogs or want the growth chart and
-            unlimited AI questions.
+      <main className="mx-auto flex w-full max-w-5xl flex-col gap-8 px-4 pb-16 sm:px-6">
+        <div className="text-center">
+          <h1 className="text-3xl font-black tracking-tight sm:text-4xl">
+            {isPro ? "You're on Pro 🎉" : "Choose your plan"}
+          </h1>
+          <p className="mx-auto mt-2 max-w-xl text-sm text-muted-foreground sm:text-base">
+            Every plan includes the full wellness toolkit — vaccines, diet, records and the AI assistant. Upgrade when
+            your family of pets grows.
           </p>
+          {verifying && (
+            <p className="mt-4 inline-flex items-center gap-2 text-sm font-bold text-[var(--clay-deep)]">
+              <LoaderSpin /> Verifying your payment…
+            </p>
+          )}
+          {isPro && periodEnd && (
+            <p className="mt-4 inline-flex flex-wrap items-center justify-center gap-2">
+              <span className="clay-pill bg-[var(--clay-green)] px-3 py-1.5 text-xs font-bold text-[var(--clay-deep)]">
+                <BadgeCheck className="mr-1 inline size-4" /> Pro · renews {periodEnd}
+                {subscription?.cancelAtPeriodEnd ? " · cancels at period end" : ""}
+              </span>
+            </p>
+          )}
         </div>
 
-        {isPro && (
-          <div className="clay clay-green mx-auto mt-8 flex max-w-xl flex-wrap items-center justify-between gap-3 p-5 text-[var(--clay-deep)]">
-            <div className="flex items-center gap-3">
-              <Crown className="size-6" />
-              <div>
-                <p className="font-black">You're on Pro</p>
-                <p className="text-sm opacity-80">
-                  {subscriptionStatus?.plan ? `Plan: ${subscriptionStatus.plan}` : "All Pro features unlocked"}
-                </p>
-              </div>
-            </div>
-            <Button
-              onClick={openPortal}
-              disabled={working === "portal"}
-              className="clay-btn border-0 bg-white font-bold text-[var(--clay-deep)]"
-            >
-              {working === "portal" ? (
-                <LoaderCircle className="size-4 animate-spin" />
-              ) : (
-                <CreditCard className="size-4" />
-              )}
-              Manage subscription
-            </Button>
-          </div>
-        )}
-
-        <div className="mt-10 grid gap-6 md:grid-cols-2">
+        <div className="grid gap-6 md:grid-cols-2">
           {/* Free plan */}
-          <section className="clay flex flex-col p-7">
-            <h2 className="text-xl font-black">Free</h2>
-            <p className="mt-1 text-sm text-muted-foreground">For your first pet</p>
-            <p className="mt-5 text-4xl font-black tracking-tight">
-              $0<span className="text-base font-bold text-muted-foreground"> / forever</span>
+          <motion.section initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} className="clay flex flex-col p-7">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xl font-extrabold">Free</h2>
+              {!isPro && (
+                <span className="clay-pill bg-[var(--clay-blue)] px-3 py-1 text-xs font-bold text-[var(--clay-deep)]">
+                  Your plan
+                </span>
+              )}
+            </div>
+            <p className="mt-2 flex items-baseline gap-1">
+              <span className="text-4xl font-black">$0</span>
+              <span className="text-sm text-muted-foreground">/ month</span>
             </p>
-            <ul className="mt-6 flex flex-1 flex-col gap-2.5">
+            <p className="mt-2 text-sm text-muted-foreground">
+              The essentials for one pet — everything you need to stay on top of their health.
+            </p>
+            <ul className="mt-5 flex flex-1 flex-col gap-2.5">
               {FREE_FEATURES.map((feature) => (
-                <li key={feature} className="flex items-start gap-2 text-sm">
-                  <Check className="mt-0.5 size-4 shrink-0 text-[var(--clay-green-foreground,var(--primary))]" />
-                  {feature}
+                <li key={feature.label} className="flex items-start gap-2 text-sm">
+                  {feature.ok ? (
+                    <Check className="mt-0.5 size-4 shrink-0 text-[var(--clay-green)]" strokeWidth={3} />
+                  ) : (
+                    <X className="mt-0.5 size-4 shrink-0 text-muted-foreground/50" strokeWidth={3} />
+                  )}
+                  <span className={feature.ok ? "" : "text-muted-foreground/70 line-through"}>{feature.label}</span>
                 </li>
               ))}
             </ul>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => navigate(user ? "/dashboard" : "/auth?species=dog&returnTo=%2Fdashboard%3Fspecies%3Ddog")}
-              className="clay-btn mt-7 h-12 border-0 bg-[var(--muted)] font-bold text-[var(--clay-deep)]"
-            >
-              {user ? "Go to dashboard" : "Start free"}
+            <Button disabled className="clay-btn clay-inset mt-6 border-0 font-bold text-muted-foreground" variant="secondary">
+              {isPro ? "Included" : "Current plan"}
             </Button>
-          </section>
+          </motion.section>
 
           {/* Pro plan */}
-          <section className="clay relative flex flex-col p-7">
-            <div className="clay-pill clay-butter absolute -top-3 right-6 px-3 py-1 text-[11px] font-black text-[var(--clay-deep)] uppercase">
-              Most popular
+          <motion.section
+            initial={{ opacity: 0, y: 14 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.06 }}
+            className="clay relative flex flex-col bg-[var(--clay-peach)]/70 p-7 ring-2 ring-[var(--primary)]/30"
+          >
+            <span className="clay-btn clay-peach absolute -top-3 right-6 px-3 py-1 text-[11px] font-black text-primary-foreground">
+              <Sparkles className="mr-1 inline size-3.5" /> Most popular
+            </span>
+            <div className="flex items-center justify-between">
+              <h2 className="text-xl font-extrabold">Pro</h2>
+              {isPro && (
+                <span className="clay-pill bg-[var(--clay-green)] px-3 py-1 text-xs font-bold text-[var(--clay-deep)]">
+                  <BadgeCheck className="mr-1 inline size-4" /> Active
+                </span>
+              )}
             </div>
-            <h2 className="text-xl font-black">Pro</h2>
-            <p className="mt-1 text-sm text-muted-foreground">For multi-pet families</p>
-            <p className="mt-5 text-4xl font-black tracking-tight">
-              $9<span className="text-base font-bold text-muted-foreground"> / month</span>
+            <p className="mt-2 flex items-baseline gap-1">
+              <span className="text-4xl font-black">$6</span>
+              <span className="text-sm text-muted-foreground">/ month · cancel anytime</span>
             </p>
-            <ul className="mt-6 flex flex-1 flex-col gap-2.5">
+            <p className="mt-2 text-sm text-muted-foreground">
+              For families with more than one furry friend — or who just can't stop asking questions.
+            </p>
+            <ul className="mt-5 flex flex-1 flex-col gap-2.5">
               {PRO_FEATURES.map((feature) => (
-                <li key={feature} className="flex items-start gap-2 text-sm">
-                  <Check className="mt-0.5 size-4 shrink-0 text-[var(--clay-green-foreground,var(--primary))]" />
-                  {feature}
+                <li key={feature.label} className="flex items-start gap-2 text-sm font-medium">
+                  <Check className="mt-0.5 size-4 shrink-0 text-[var(--clay-green)]" strokeWidth={3} />
+                  <span>{feature.label}</span>
                 </li>
               ))}
             </ul>
-            <Button
-              type="button"
-              onClick={() => startCheckout("monthly")}
-              disabled={working !== null || isPro}
-              className="clay-btn clay-peach mt-7 h-12 border-0 font-bold text-primary-foreground"
-            >
-              {working === "monthly" ? (
-                <LoaderCircle className="size-4 animate-spin" />
-              ) : (
-                <Crown className="size-4" />
-              )}
-              {isPro ? "You're on Pro" : "Upgrade to Pro"}
-            </Button>
-          </section>
+            {isPro ? (
+              <Button
+                onClick={handleManage}
+                disabled={startingCheckout}
+                className="clay-btn clay-butter mt-6 border-0 font-bold text-[var(--clay-deep)]"
+              >
+                {startingCheckout ? <LoaderSpin /> : null}
+                Manage subscription
+              </Button>
+            ) : (
+              <Button
+                onClick={handleUpgrade}
+                disabled={startingCheckout || verifying}
+                className="clay-btn clay-peach mt-6 border-0 font-bold text-primary-foreground"
+              >
+                {startingCheckout ? <LoaderSpin /> : <Sparkles className="size-4" />}
+                Upgrade to Pro — $6/mo
+              </Button>
+            )}
+            <p className="mt-3 text-center text-[11px] text-muted-foreground">
+              Secure checkout by Stripe · US card payments · cancel anytime
+            </p>
+          </motion.section>
         </div>
 
-        <p className="mx-auto mt-8 max-w-xl text-center text-xs leading-relaxed text-muted-foreground">
-          Payments are handled securely by Stripe. You can cancel anytime from "Manage subscription". Prices in USD.
-        </p>
-      </div>
+        <section className="clay-sm flex flex-wrap items-center justify-center gap-6 p-6 text-sm font-bold text-[var(--clay-deep)]">
+          <span className="flex items-center gap-2">
+            <Dog className="size-5" /> <Cat className="size-5" /> Unlimited pet profiles
+          </span>
+          <span className="flex items-center gap-2">
+            <Sparkles className="size-5" /> Unlimited AI guidance
+          </span>
+          <span className="flex items-center gap-2">
+            <UtensilsCrossed className="size-5" /> Diet &amp; vaccine tracking
+          </span>
+        </section>
+      </main>
     </div>
   );
+}
+
+function LoaderSpin() {
+  return <LoaderCircle className="size-4 animate-spin" />;
 }
