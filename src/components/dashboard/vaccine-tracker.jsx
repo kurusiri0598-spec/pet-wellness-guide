@@ -155,10 +155,7 @@ function Reminders({ petId, petName }) {
       {dueForPet.length > 0 ? (
         <ul className="mt-4 flex flex-col gap-2">
           {dueForPet.map((item) => (
-            <li
-              key={`${item.petId}-${item.vaccineName}-${item.nextDueDate}`}
-              className="clay-sm flex flex-wrap items-center justify-between gap-2 bg-[var(--card)] px-4 py-3"
-            >
+            <li key={`${item.petId}-${item.vaccineName}-${item.nextDueDate}`} className="clay-sm flex flex-wrap items-center justify-between gap-2 bg-[var(--card)] px-4 py-3">
               <span className="text-sm font-bold">{item.vaccineName}</span>
               <span
                 className={`clay-pill px-3 py-1 text-xs font-bold ${
